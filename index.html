@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>锂电池回收价值动态测算器</title>
+<style>
+:root{
+  --bg:#f5f7fa;--card:#fff;--ink:#1a202c;--muted:#718096;--border:#e2e8f0;
+  --accent:#2b6cb0;--accent-l:#ebf8ff;--success:#38a169;--success-l:#f0fff4;
+  --warn:#dd6b20;--warn-l:#fffaf0;--danger:#e53e3e;--danger-l:#fff5f5;
+  --carbon:#2f855a;--carbon-l:#f0fff4;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.6;padding:20px}
+.wrap{max-width:1250px;margin:0 auto}
+h1{font-size:1.4rem;margin-bottom:2px}
+.subtitle{color:var(--muted);font-size:.85rem;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:16px}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px}
+.panel h2{font-size:.95rem;color:var(--accent);margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid var(--accent-l)}
+.panel h2.carbon{color:var(--carbon);border-bottom-color:var(--carbon-l)}
+.slider-row{margin-bottom:10px}
+.slider-row label{display:flex;justify-content:space-between;font-size:.8rem;font-weight:600;margin-bottom:2px}
+.slider-row label .val{color:var(--accent);font-family:monospace}
+.slider-row input[type=range]{width:100%;accent-color:var(--accent)}
+.slider-row.carbon input[type=range]{accent-color:var(--carbon)}
+.slider-row.carbon label .val{color:var(--carbon)}
+.slider-row input[type=number]{width:90px;padding:2px 6px;border:1px solid var(--border);border-radius:4px;font-size:.8rem}
+.flexrow{display:flex;gap:8px;align-items:center}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.pbtn{padding:5px 10px;border:1px solid var(--border);background:#edf2f7;border-radius:6px;font-size:.75rem;cursor:pointer;font-weight:600}
+.pbtn:hover{background:var(--accent-l);border-color:var(--accent)}
+.pbtn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:.8rem}
+th{background:#edf2f7;padding:6px 8px;text-align:right;font-weight:600;border-bottom:2px solid var(--border);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:6px 8px;border-bottom:1px solid #f0f0f0;text-align:right;white-space:nowrap}
+tbody tr:hover{background:#f7fafc}
+.pos{color:var(--success);font-weight:700}
+.neg{color:var(--danger);font-weight:700}
+.barchart{margin-top:14px}
+.bar-item{display:grid;grid-template-columns:120px 1fr 90px;align-items:center;gap:8px;margin-bottom:6px;font-size:.8rem}
+.bar-track{background:#edf2f7;border-radius:5px;height:20px;overflow:hidden;position:relative}
+.bar-fill{height:100%;border-radius:5px;background:linear-gradient(90deg,#63b3ed,#2b6cb0);transition:width .25s}
+.bar-fill.lfp{background:linear-gradient(90deg,#f6ad55,#dd6b20)}
+.bar-fill.carb{background:linear-gradient(90deg,#68d391,#2f855a)}
+.bar-val{text-align:right;font-family:monospace;font-weight:700}
+.badge{display:inline-block;padding:1px 8px;border-radius:9px;font-size:.68rem;font-weight:700}
+.b-win{background:#c6f6d5;color:#22543d}
+.b-lose{background:#fed7d7;color:#742a2a}
+.note{background:var(--accent-l);border:1px solid #bee3f8;border-radius:8px;padding:10px 14px;font-size:.8rem;margin:10px 0}
+.note.carbon{background:var(--carbon-l);border-color:#9ae6b4}
+.warnbox{background:var(--warn-l);border:1px solid #fbd38d;border-radius:8px;padding:10px 14px;font-size:.8rem;margin:10px 0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.8rem;margin-top:8px}
+.kv dt{font-weight:600}.kv dd{color:#4a5568;text-align:right}
+.stack{display:flex;flex-direction:column;gap:14px}
+.sect-title{font-size:1.05rem;color:var(--accent);margin:18px 0 6px;font-weight:700}
+small{color:var(--muted);font-size:.72rem}
+.tornado{margin-top:8px}
+.tor-row{display:grid;grid-template-columns:60px 1fr 90px;gap:6px;align-items:center;font-size:.75rem;margin-bottom:4px}
+.tor-track{position:relative;height:16px;background:#edf2f7;border-radius:4px}
+.tor-line{position:absolute;top:3px;height:10px;border-radius:3px;background:var(--warn);opacity:.85}
+.rng-row{display:grid;grid-template-columns:92px 1fr 84px;gap:8px;align-items:center;font-size:.78rem;margin-bottom:6px}
+.rng-track{position:relative;height:20px;background:#edf2f7;border-radius:5px;overflow:hidden}
+.rng-band{position:absolute;top:4px;height:12px;background:linear-gradient(90deg,#bee3f8,#90cdf4);border-radius:6px}
+.rng-band.pos{background:linear-gradient(90deg,#c6f6d5,#9ae6b4)}
+.rng-band.cross{background:linear-gradient(90deg,#fbd38d,#f6ad55)}
+.rng-med{position:absolute;top:2px;width:3px;height:16px;background:var(--accent);border-radius:2px}
+.rng-zero{position:absolute;top:0;width:1px;height:20px;background:var(--danger);opacity:.55}
+.rng-val{text-align:right;font-family:monospace;font-weight:700}
+.pbar{display:inline-block;width:56px;height:7px;background:#edf2f7;border-radius:4px;overflow:hidden;vertical-align:middle;margin-right:5px}
+.pbar span{display:block;height:100%;border-radius:4px}
+.carbon-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.kpi{border:1px solid #9ae6b4;background:var(--carbon-l);border-radius:8px;padding:8px 10px}
+.kpi .kpi-label{font-size:.7rem;color:var(--muted);font-weight:600}
+.kpi .kpi-val{font-size:1.05rem;font-weight:800;color:var(--carbon);font-family:monospace}
+</style>
+</head>
+<body><div class="wrap">
+
+<h1>💰 锂电池回收价值动态测算器</h1>
+<p class="subtitle">拖动价格/回收率/成本滑块 → 实时重算各正极体系的含金属价值、可实现价值、净利润与盈亏平衡；同时测算<b>碳排放 / 碳足迹</b>：回收过程排放 vs 避免的原生金属生产排放，净减排量按碳价折算碳收益。所有参数可改。</p>
+
+<div class="grid">
+
+<!-- ============ 左：参数 ============ -->
+<div class="stack">
+
+<div class="panel">
+  <h2>① 金属价格（可调）</h2>
+  <div class="presets" id="presetBox">
+    <button class="pbtn" onclick="preset('peak2022')">2022 峰值</button>
+    <button class="pbtn active" onclick="preset('ref2025')">2025 参考</button>
+    <button class="pbtn" onclick="preset('low2024')">2024 低位</button>
+    <button class="pbtn" onclick="preset('bear')">悲观情形</button>
+  </div>
+  <div id="priceSliders"></div>
+  <div class="note" style="margin-top:10px">
+    锂价以<b>碳酸锂（元/吨）</b>输入，自动折算为金属 Li 单价（Li 在 Li₂CO₃ 中占 18.78 wt%）：<span id="liConv" style="font-family:monospace"></span>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>② 各元素回收率（可调）</h2>
+  <div id="recSliders"></div>
+</div>
+
+<div class="panel">
+  <h2>③ 加工成本（元/kg 电芯，可调）</h2>
+  <div id="costSliders"></div>
+  <div class="kv" style="border-top:1px solid var(--border);padding-top:8px">
+    <dt>合计加工成本</dt><dd id="costTotal" style="font-family:monospace;font-weight:700"></dd>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>④ 电芯组成假设（可调）</h2>
+  <div id="cellSliders"></div>
+  <small>正极占比、Cu 箔、Al 箍为电芯质量分数；石墨、电解液、隔膜按零收益/零成本处理。</small>
+</div>
+
+<div class="panel">
+  <h2 class="carbon">⑤ 碳排放 / 碳足迹参数（可调）</h2>
+
+  <div style="font-size:.78rem;font-weight:700;color:var(--carbon);margin:6px 0 2px">A. 回收过程直接/间接排放（kgCO₂e / kg 电芯）</div>
+  <div id="carbonSliders"></div>
+  <div class="kv carbon-kv" style="border-top:1px solid var(--border);padding-top:8px">
+    <dt>过程排放合计</dt><dd id="procTotal" style="font-family:monospace;font-weight:700;color:var(--carbon)"></dd>
+  </div>
+
+  <div style="font-size:.78rem;font-weight:700;color:var(--carbon);margin:12px 0 2px">B. 原生（矿产）金属生产碳强度（kgCO₂e / kg 金属）—— 再生等量金属可避免的排放</div>
+  <div id="efSliders"></div>
+  <small>默认值参考文献典型区间：锂按锂辉石→碳酸锂路线折算（≈10 kgCO₂/kg Li₂CO₃ ⇒ ≈53 kgCO₂/kg Li）、一级镍≈15、钴≈22、原生铝≈18、原生铜≈5。绿泥石/盐湖提锂、红土镍矿等路线差异较大，可自行调整。</small>
+
+  <div style="font-size:.78rem;font-weight:700;color:var(--carbon);margin:12px 0 2px">C. 碳价与口径</div>
+  <div id="cpriceBox"></div>
+  <div class="flexrow" style="margin-top:6px">
+    <input type="checkbox" id="incCarbon" onchange="includeCarbon=this.checked; calc()">
+    <label for="incCarbon" style="font-size:.8rem;font-weight:600">将碳收益计入净利润（主表 / 排序图 / 结论联动）</label>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>⑥ 不确定性（蒙特卡洛）</h2>
+  <div id="simSliders"></div>
+  <small>双层抽样：① <b>共同市场因子</b>（全部金属价格同涨同跌，三角分布，半宽 = 波动幅度）② <b>个体噪声</b>（各品种、回收率、成本、碳强度的特异性波动，半宽 = 0.6× 波动幅度）。中心均取当前值，抽样序列固定种子，结果可复现。</small>
+</div>
+
+</div>
+
+<!-- ============ 右：结果 ============ -->
+<div class="stack">
+
+<div class="panel">
+  <h2>含金属价值排序（元 / kg 电芯，已实现口径）</h2>
+  <div class="barchart" id="barChart"></div>
+  <p style="font-size:.78rem;color:var(--muted);margin-top:8px">橙色 = 净利润为负（亏损）的体系；蓝色 = 盈利体系。若勾选“计入碳收益”，柱值与下表净利润均含碳收益。</p>
+</div>
+
+<div class="panel">
+  <h2>明细表：各正极体系</h2>
+  <div style="overflow-x:auto">
+  <table id="mainTable">
+    <thead><tr>
+      <th>正极体系</th><th>关键组成 (wt%)</th>
+      <th>金属价值<br><small>元/kg 正极</small></th>
+      <th>可实现价值<br><small>元/kg 正极</small></th>
+      <th>正极占比<br><small>wt% 电芯</small></th>
+      <th>含 Cu/Al 价值<br><small>元/kg 电芯</small></th>
+      <th>可实现总值<br><small>元/kg 电芯</small></th>
+      <th>净利润<br><small>元/kg 电芯</small></th>
+      <th>Co+Ni 占比</th><th>盈亏平衡锂价<br><small>万元/吨 Li₂CO₃</small></th><th>判定</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  </div>
+  <small id="mainTableNote">“可实现”= 含金属价值 × 各元素回收率；净利润 = 可实现总值 − 加工成本合计。</small>
+</div>
+
+<div class="panel">
+  <h2 class="carbon">🌿 碳足迹：净减排测算（kgCO₂e / kg 电芯）</h2>
+  <div class="carbon-kpis">
+    <div class="kpi"><div class="kpi-label">回收过程排放（当前工艺）</div><div class="kpi-val" id="kpiProc">—</div></div>
+    <div class="kpi"><div class="kpi-label">碳价</div><div class="kpi-val" id="kpiPrice">—</div></div>
+    <div class="kpi"><div class="kpi-label">净减排最高体系</div><div class="kpi-val" id="kpiBest">—</div></div>
+    <div class="kpi"><div class="kpi-label">1 吨电芯净减排（最高体系）</div><div class="kpi-val" id="kpiTon">—</div></div>
+  </div>
+  <div class="barchart" id="co2Chart"></div>
+  <p style="font-size:.78rem;color:var(--muted);margin-top:4px">绿色条 = 净碳减排量（避免的原生生产排放 − 回收过程排放）。高镍/高钴体系因替代高碳强度金属，减排量显著高于 LFP/LMO。</p>
+  <div style="overflow-x:auto;margin-top:10px">
+  <table id="co2Table">
+    <thead><tr>
+      <th>体系</th>
+      <th>回收过程排放<br><small>kgCO₂e/kg 电芯</small></th>
+      <th>避免原生排放<br><small>kgCO₂e/kg 电芯</small></th>
+      <th>净减排<br><small>kgCO₂e/kg 电芯</small></th>
+      <th>净减排<br><small>tCO₂e / t 电芯</small></th>
+      <th>碳收益<br><small>元/kg 电芯</small></th>
+      <th>碳调整后净利润<br><small>元/kg 电芯</small></th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  </div>
+  <div class="note carbon" style="margin-top:8px">
+    <b>碳口径说明：</b>净减排 = Σ(各元素回收量 × 原生金属碳强度) − 回收过程排放；回收量 = 化学计量含量 × 正极占比 × 回收率（Cu/Al 箔同理）。碳收益 = max(净减排, 0) × 碳价 ÷ 1000（元/kg 电芯）。碳强度因子为文献典型值，实际因矿山路线、电网结构、工艺边界（是否含正极材料再生）而异；LFP 直接再生（补锂修复）路线的过程排放可低至本表湿法路线的 30–50%，但避免排放也相应不同，此处按统一湿法口径对比。
+  </div>
+</div>
+
+<div class="panel">
+  <h2>📊 结果区间与盈利概率（±<span id="sigmaLbl">20</span>% 参数波动，<span id="simNLbl">600</span> 次抽样）</h2>
+  <div class="carbon-kpis">
+    <div class="kpi" style="border-color:#bee3f8;background:var(--accent-l)"><div class="kpi-label">盈利概率最高</div><div class="kpi-val" id="kpiWin" style="color:var(--accent)">—</div></div>
+    <div class="kpi" style="border-color:#bee3f8;background:var(--accent-l)"><div class="kpi-label">最稳健（P10 最高，悲观情形仍不亏）</div><div class="kpi-val" id="kpiRobust" style="color:var(--accent)">—</div></div>
+    <div class="kpi" style="border-color:#bee3f8;background:var(--accent-l)"><div class="kpi-label">净利润区间宽度中位数</div><div class="kpi-val" id="kpiWidth" style="color:var(--accent)">—</div></div>
+  </div>
+  <div class="barchart" id="rangeChart"></div>
+  <p style="font-size:.78rem;color:var(--muted);margin-top:4px">浅蓝条 = P10–P90 区间（80% 概率落入），深蓝竖线 = P50 中位数，红色细线 = 零利润线。条与零线相交即为“结果不稳健”。</p>
+  <div style="overflow-x:auto;margin-top:10px">
+  <table id="intervalTable">
+    <thead><tr>
+      <th>体系</th>
+      <th>P50 净利润<br><small>元/kg 电芯</small></th>
+      <th>P10 – P90<br><small>元/kg 电芯</small></th>
+      <th>盈利概率</th>
+      <th>安全边际 / 转正门槛</th>
+      <th>稳健性判级</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  </div>
+  <div class="note" style="margin-top:8px">
+    <b>方法说明：</b>单因素龙卷风图只回答“某个变量单独变化的影响”，本表回答“所有参数同时不确定时，结论有多可靠”。金属价格采用“共同市场因子 + 个体噪声”双层抽样（反映锂镍钴同涨同跌的系统性风险），回收率、加工成本、碳强度按个体三角分布独立抽样；碳收益的非线性（净减排为负时不计收益）在每次抽样中逐次重算，不做线性近似。P90 是乐观尾部而非上限，真实极端行情可能超出本区间。波动幅度可按品种差异调整：碳酸锂历史年波动常达 ±30–40%，回收率与加工成本通常在 ±10–15%。
+  </div>
+</div>
+
+<div class="panel">
+  <h2>按吨黑粉（black mass）口径</h2>
+  <div style="overflow-x:auto">
+  <table id="bmTable">
+    <thead><tr><th>体系</th><th>黑粉中正极品位 (wt%)</th><th>黑粉中 Cu+Al (wt%)</th><th>可实现价值 (元/t 黑粉)</th><th>黑粉采购价 (元/t)</th><th>毛利 (元/t)</th><th>毛利率</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  </div>
+  <small>黑粉采购价按“含金属价值 × 议价系数”自动联动（下方可调）；这是回收厂真实报价逻辑。</small>
+  <div style="margin-top:8px" id="bmCtrl"></div>
+</div>
+
+<div class="panel">
+  <h2>敏感性：价格 ±30% 对“元/kg 电芯净利润”的拉动</h2>
+  <select id="sensSel" onchange="renderSens()" style="padding:4px 8px;border:1px solid var(--border);border-radius:6px;font-size:.8rem"></select>
+  <div class="tornado" id="tornado"></div>
+</div>
+
+<div class="panel">
+  <h2>结论（随参数实时更新）</h2>
+  <div id="conclusion"></div>
+</div>
+
+</div>
+</div>
+
+<script>
+/* ================= 数据 ================= */
+const AT = {Li:6.941, Ni:58.693, Co:58.933, Mn:54.938, Fe:55.845, P:30.974, Cu:63.546, Al:26.982, O:15.999};
+
+// 各正极化学计量组成 (质量分数，由化学式精确计算)
+const CHEM = [
+ {id:'LCO',  name:'钴酸锂 LiCoO₂',        comp:{Li:6.941/97.87, Co:58.933/97.87}, cell_cath:28, note:'3C 消费电子'},
+ {id:'NCA',  name:'镍钴铝酸锂 NCA',       comp:{Li:6.941/96.13, Ni:46.952/96.13, Co:8.890/96.13, Al:1.348/96.13}, cell_cath:32, note:'高镍圆柱'},
+ {id:'NCM811',name:'三元 NCM811',         comp:{Li:6.941/97.27, Ni:46.95/97.27, Co:5.893/97.27, Mn:5.494/97.27}, cell_cath:32, note:'高镍动力'},
+ {id:'NCM622',name:'三元 NCM622',         comp:{Li:6.941/96.93, Ni:35.216/96.93, Co:11.787/96.93, Mn:10.988/96.93}, cell_cath:32, note:'动力/储能'},
+ {id:'NCM523',name:'三元 NCM523',         comp:{Li:6.941/96.55, Ni:29.345/96.55, Co:11.786/96.55, Mn:16.482/96.55}, cell_cath:32, note:'退役潮主力'},
+ {id:'NCM111',name:'三元 NCM111',         comp:{Li:6.941/96.44, Ni:19.55/96.44, Co:19.64/96.44, Mn:18.31/96.44}, cell_cath:32, note:'早期动力'},
+ {id:'LMFP', name:'锰铁锂 LiMnFePO₄',     comp:{Li:6.941/157.03, Mn:43.95/157.03, Fe:11.169/157.03, P:30.974/157.03}, cell_cath:33, note:'新兴低成本'},
+ {id:'LFP',  name:'磷酸铁锂 LiFePO₄',     comp:{Li:6.941/157.76, Fe:55.845/157.76, P:30.974/157.76}, cell_cath:33, note:'动力/储能主流'},
+ {id:'LMO',  name:'锰酸锂 LiMn₂O₄',       comp:{Li:6.941/180.82, Mn:109.876/180.82}, cell_cath:30, note:'低价值'},
+];
+
+const PRICE_DEFS = [
+ {k:'Li2CO3_t', label:'碳酸锂 (Li₂CO₃)', unit:'元/吨', min:20000, max:600000, step:5000, fmt:v=>(v/10000).toFixed(1)+' 万/t'},
+ {k:'Co',  label:'钴 Co',  unit:'元/kg', min:50,  max:500,  step:5},
+ {k:'Ni',  label:'镍 Ni',  unit:'元/kg', min:40,  max:300,  step:5},
+ {k:'Cu',  label:'铜 Cu (箔/极耳)', unit:'元/kg', min:20, max:120, step:1},
+ {k:'Mn',  label:'锰 Mn',  unit:'元/kg', min:2,   max:30,   step:1},
+ {k:'Al',  label:'铝 Al (箔/壳)', unit:'元/kg', min:5,  max:40,   step:1},
+ {k:'Fe',  label:'铁 Fe',  unit:'元/kg', min:0.1, max:3,    step:0.1},
+ {k:'P',   label:'磷 P (按磷酸盐折价)', unit:'元/kg', min:0.5, max:12, step:0.5},
+];
+
+const REC_DEFS = ['Co','Ni','Li','Mn','Fe','P','Cu','Al'];
+
+const COST_DEFS = [
+ {k:'collect', label:'收集 + 运输', min:0, max:15, step:0.5},
+ {k:'dismantle', label:'拆解 + 破碎分选', min:0, max:20, step:0.5},
+ {k:'hydromet', label:'浸出 + 分离 + 产品化', min:0, max:30, step:0.5},
+ {k:'solvent', label:'DES/药剂损耗补充', min:0, max:15, step:0.5},
+ {k:'env', label:'环保 + 废水危废', min:0, max:15, step:0.5},
+];
+
+/* ===== 碳排放参数定义 ===== */
+// A. 回收过程排放 (kgCO2e / kg 电芯)：典型湿法回收路线，含电耗折排放
+const CARBON_DEFS = [
+ {k:'trans',    label:'收集 + 运输',        min:0, max:0.5,  step:0.01},
+ {k:'crush',    label:'拆解 + 破碎分选',    min:0, max:0.5,  step:0.01},
+ {k:'hydromet', label:'浸出 + 分离 + 产品化', min:0, max:1.5, step:0.01},
+ {k:'reagent',  label:'药剂/试剂生产（上游）', min:0, max:1,  step:0.01},
+ {k:'envt',     label:'环保 + 废水处理',     min:0, max:0.5,  step:0.01},
+];
+// B. 原生金属生产碳强度 (kgCO2e / kg 金属)
+const EF_DEFS = [
+ {k:'Li', label:'Li（锂辉石→Li₂CO₃ 路线）', min:5,  max:100, step:1},
+ {k:'Ni', label:'Ni（一级电解镍）',          min:2,  max:40,  step:0.5},
+ {k:'Co', label:'Co（精炼钴）',              min:2,  max:60,  step:0.5},
+ {k:'Cu', label:'Cu（原生铜）',              min:1,  max:15,  step:0.5},
+ {k:'Al', label:'Al（原生铝/火电铝）',       min:3,  max:35,  step:0.5},
+ {k:'Mn', label:'Mn（电解锰）',              min:1,  max:15,  step:0.5},
+ {k:'Fe', label:'Fe（钢铁）',                min:0.5,max:8,   step:0.1},
+ {k:'P',  label:'P（磷酸盐化工）',           min:0.2,max:6,   step:0.1},
+];
+
+const PRESETS = {
+ peak2022: {Li2CO3_t:590000, Co:400, Ni:210, Cu:72, Mn:16, Al:22, Fe:0.8, P:4},
+ ref2025:  {Li2CO3_t:80000,  Co:220, Ni:135, Cu:75, Mn:11, Al:20, Fe:0.5, P:2},
+ low2024:  {Li2CO3_t:70000,  Co:200, Ni:125, Cu:78, Mn:10, Al:20, Fe:0.5, P:2},
+ bear:     {Li2CO3_t:50000,  Co:150, Ni:100, Cu:60, Mn:8,  Al:16, Fe:0.4, P:1.5},
+};
+
+/* ================= 状态 ================= */
+let prices = Object.assign({}, PRESETS.ref2025);
+let rec    = {Co:.97, Ni:.97, Li:.90, Mn:.70, Fe:.60, P:.50, Cu:.95, Al:.90};
+let costs  = {collect:4, dismantle:6, hydromet:9, solvent:2.5, env:4};
+let cellCfg = {};   // per-chem {cath, cu, al}
+let bmCfg = {grade:65, cuAl:6, factor:0.55}; // 黑粉：品位、Cu+Al、议价系数
+
+// 碳状态
+let carbon = {trans:0.10, crush:0.15, hydromet:0.45, reagent:0.25, envt:0.10}; // kgCO2e/kg 电芯
+let ef     = {Li:53, Ni:15, Co:22, Cu:5, Al:18, Mn:4, Fe:2, P:1.5};            // kgCO2e/kg 金属
+let cprice = 90;          // 元/tCO2e
+let includeCarbon = false;
+// 蒙特卡洛状态
+let sigma = 0.20;         // 参数波动半宽（占当前值比例）
+let simN  = 600;          // 抽样次数
+
+CHEM.forEach(c=>{ cellCfg[c.id] = {cath:c.cell_cath, cu:8, al:5}; });
+
+const pLi = () => prices.Li2CO3_t/1000/0.18778;
+const fmt = (n,d=1)=>n.toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const totalCost = () => COST_DEFS.reduce((s,d)=>s+costs[d.k],0);
+const procCO2 = () => CARBON_DEFS.reduce((s,d)=>s+carbon[d.k],0);
+
+/* ================= 滑块生成 ================= */
+function sliderRow(def, val, oninput, carbonStyle){
+  const div = document.createElement('div');
+  div.className = carbonStyle ? 'slider-row carbon' : 'slider-row';
+  div.innerHTML = `<label><span>${def.label}${def.unit?' <small>('+def.unit+')</small>':''}</span>
+    <span class="val"><input type="number" value="${val}" min="${def.min}" max="${def.max}" step="${def.step}"></span></label>
+    <input type="range" min="${def.min}" max="${def.max}" step="${def.step}" value="${val}">`;
+  const num = div.querySelector('input[type=number]');
+  const rng = div.querySelector('input[type=range]');
+  rng.addEventListener('input', ()=>{num.value=rng.value; oninput(+rng.value);});
+  num.addEventListener('input', ()=>{rng.value=num.value; oninput(+num.value);});
+  return div;
+}
+
+function buildSliders(){
+  const box=document.getElementById('priceSliders'); box.innerHTML='';
+  PRICE_DEFS.forEach(d=>box.appendChild(sliderRow(d, prices[d.k], v=>{prices[d.k]=v; clearPreset(); calc();})));
+  const rb=document.getElementById('recSliders'); rb.innerHTML='';
+  REC_DEFS.forEach(el=>{
+    const d={k:el,label:el+' 回收率',unit:'',min:0,max:1,step:0.01};
+    rb.appendChild(sliderRow(d, rec[el], v=>{rec[el]=Math.max(0,Math.min(1,v)); calc();}));
+  });
+  const cb=document.getElementById('costSliders'); cb.innerHTML='';
+  COST_DEFS.forEach(d=>cb.appendChild(sliderRow(d, costs[d.k], v=>{costs[d.k]=v; calc();})));
+  const cellb=document.getElementById('cellSliders'); cellb.innerHTML='';
+  CHEM.forEach(c=>{
+    const hd=document.createElement('div');
+    hd.style.cssText='font-size:.78rem;font-weight:700;margin:8px 0 2px;color:var(--accent)';
+    hd.textContent=c.name; cellb.appendChild(hd);
+    cellb.appendChild(sliderRow({label:'正极占电芯',unit:'wt%',min:10,max:50,step:1}, cellCfg[c.id].cath, v=>{cellCfg[c.id].cath=v; calc();}));
+    cellb.appendChild(sliderRow({label:'Cu 箔占电芯',unit:'wt%',min:0,max:20,step:0.5}, cellCfg[c.id].cu, v=>{cellCfg[c.id].cu=v; calc();}));
+    cellb.appendChild(sliderRow({label:'Al 箍/壳占电芯',unit:'wt%',min:0,max:20,step:0.5}, cellCfg[c.id].al, v=>{cellCfg[c.id].al=v; calc();}));
+  });
+  // 碳：过程排放
+  const cab=document.getElementById('carbonSliders'); cab.innerHTML='';
+  CARBON_DEFS.forEach(d=>cab.appendChild(sliderRow(d, carbon[d.k], v=>{carbon[d.k]=v; calc();}, true)));
+  // 碳：原生金属碳强度
+  const efb=document.getElementById('efSliders'); efb.innerHTML='';
+  EF_DEFS.forEach(d=>efb.appendChild(sliderRow(d, ef[d.k], v=>{ef[d.k]=v; calc();}, true)));
+  // 碳价
+  const cpb=document.getElementById('cpriceBox'); cpb.innerHTML='';
+  cpb.appendChild(sliderRow({label:'碳价',unit:'元/tCO₂e',min:0,max:500,step:5}, cprice, v=>{cprice=v; calc();}, true));
+  // 蒙特卡洛
+  const smb=document.getElementById('simSliders'); smb.innerHTML='';
+  smb.appendChild(sliderRow({label:'参数波动幅度 ±',unit:'%',min:0,max:50,step:5}, Math.round(sigma*100), v=>{sigma=v/100; calc();}));
+  smb.appendChild(sliderRow({label:'抽样次数 N',unit:'次',min:200,max:2000,step:100}, simN, v=>{simN=Math.round(v); calc();}));
+  const bm=document.getElementById('bmCtrl'); bm.innerHTML='';
+  bm.appendChild(sliderRow({label:'黑粉正极品位',unit:'wt%',min:20,max:95,step:1}, bmCfg.grade, v=>{bmCfg.grade=v; calc();}));
+  bm.appendChild(sliderRow({label:'黑粉 Cu+Al 含量',unit:'wt%',min:0,max:20,step:0.5}, bmCfg.cuAl, v=>{bmCfg.cuAl=v; calc();}));
+  bm.appendChild(sliderRow({label:'黑粉采购议价系数（占含金属价值）',unit:'',min:0,max:1,step:0.05}, bmCfg.factor, v=>{bmCfg.factor=v; calc();}));
+}
+
+function clearPreset(){document.querySelectorAll('#presetBox .pbtn').forEach(b=>b.classList.remove('active'));}
+function preset(k){ prices=Object.assign({},PRESETS[k]); buildSliders(); calc();
+  document.querySelectorAll('#presetBox .pbtn').forEach(b=>b.classList.remove('active')); event.target.classList.add('active');}
+
+/* ================= 计算 ================= */
+function priceOf(el){ return el==='Li'? pLi() : prices[el]; }
+
+function grossPerKgCathode(c){ let v=0; for(const[el,w] of Object.entries(c.comp)) v+=w*priceOf(el); return v; }
+function realPerKgCathode(c){ let v=0; for(const[el,w] of Object.entries(c.comp)) v+=w*priceOf(el)*(rec[el]||0); return v; }
+function coNiShare(c){ let t=0, cn=0; for(const[el,w] of Object.entries(c.comp)){t+=w*priceOf(el); if(el==='Co'||el==='Ni')cn+=w*priceOf(el);} return t>0?cn/t*100:0; }
+function realPerKgCell(c){
+  const g=cellCfg[c.id];
+  return realPerKgCathode(c)*(g.cath/100) + (g.cu/100)*prices.Cu*rec.Cu + (g.al/100)*prices.Al*rec.Al;
+}
+function breakevenLi(c){
+  // 使净利润=0 所需碳酸锂价（其他不变）
+  const g=cellCfg[c.id];
+  const other = realPerKgCell(c) - (c.comp.Li||0)*pLi()*rec.Li*(g.cath/100);
+  const need  = (totalCost()-other)/((c.comp.Li||0)*rec.Li*(g.cath/100));
+  if(!isFinite(need)||need<0) return null;
+  return need*1000*0.18778; // 元/吨 Li2CO3
+}
+
+/* ===== 碳足迹计算 ===== */
+// 避免的原生金属生产排放：Σ(回收量 × 原生碳强度)，回收量含正极金属与 Cu/Al 箔
+function avoidedCO2(c){
+  const g=cellCfg[c.id];
+  let v=0;
+  for(const[el,w] of Object.entries(c.comp)) v += w*(g.cath/100)*(rec[el]||0)*(ef[el]||0);
+  v += (g.cu/100)*rec.Cu*ef.Cu + (g.al/100)*rec.Al*ef.Al;
+  return v; // kgCO2e / kg 电芯
+}
+function carbonOf(c){
+  const avoided = avoidedCO2(c), proc = procCO2();
+  const netRed = avoided - proc;                         // kgCO2e / kg 电芯
+  const value  = Math.max(netRed,0)*cprice/1000;         // 元 / kg 电芯
+  return {avoided, proc, netRed, value};
+}
+// 净利润（可选含碳收益）
+function netOf(c, metalNet){ return metalNet + (includeCarbon ? carbonOf(c).value : 0); }
+
+/* ===== 蒙特卡洛：结果区间与盈利概率 ===== */
+// 固定种子伪随机数（mulberry32），保证结果可复现、参数微调时曲线不跳变
+function mulberry32(a){
+  return function(){
+    a|=0; a=a+0x6D2B79F5|0;
+    let t=Math.imul(a^a>>>15, 1|a);
+    t=t+Math.imul(t^t>>>7, 61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+// 三角分布抽样：mode 为中心（当前值），halfW 为半宽；下界截断到 0
+function triSample(rnd, mode, halfW){
+  const a=Math.max(0, mode-halfW), b=mode+halfW;
+  if(b-a < 1e-9) return mode;
+  const u=rnd(), F=(mode-a)/(b-a);
+  return u<F ? a+Math.sqrt(u*(b-a)*(mode-a)) : b-Math.sqrt((1-u)*(b-a)*(b-mode));
+}
+const clamp01 = v=>Math.max(0, Math.min(1, v));
+
+function simulateChem(c){
+  const rnd = mulberry32(20250101);          // 各体系共用同一随机流 → 可比性更好
+  const g = cellCfg[c.id];
+  const base = carbonOf(c);                   // 基准过程排放
+  const cm = cellCfg[c.id].cath/100;
+  const tc = totalCost();
+  const outs = new Array(simN);
+  for(let i=0;i<simN;i++){
+    let rev=0, avoided=0;
+    const mkt = triSample(rnd, 1, sigma);              // 共同市场因子：金属价格同涨同跌
+    for(const [el,w] of Object.entries(c.comp)){
+      const p  = priceOf(el);
+      const pS = p*mkt*triSample(rnd, 1, sigma*0.6);   // 市场因子 × 个体噪声
+      const rS = clamp01(triSample(rnd, rec[el]||0, (rec[el]||0)*sigma));
+      rev     += w*cm*pS*rS;
+      avoided += w*cm*rS*triSample(rnd, ef[el]||0, (ef[el]||0)*sigma);
+    }
+    const cuP=prices.Cu*mkt*triSample(rnd,1,sigma*0.6), cuR=clamp01(triSample(rnd,rec.Cu,rec.Cu*sigma));
+    const alP=prices.Al*mkt*triSample(rnd,1,sigma*0.6), alR=clamp01(triSample(rnd,rec.Al,rec.Al*sigma));
+    rev     += (g.cu/100)*cuP*cuR + (g.al/100)*alP*alR;
+    avoided += (g.cu/100)*cuR*triSample(rnd,ef.Cu,ef.Cu*sigma)
+             + (g.al/100)*alR*triSample(rnd,ef.Al,ef.Al*sigma);
+    const costS = triSample(rnd, tc, tc*sigma);
+    let net = rev - costS;
+    if(includeCarbon){
+      const procS = triSample(rnd, base.proc, base.proc*sigma);
+      net += Math.max(avoided-procS, 0)*triSample(rnd,cprice,cprice*sigma)/1000;
+    }
+    outs[i]=net;
+  }
+  outs.sort((a,b)=>a-b);
+  const q = p=>outs[Math.min(simN-1, Math.max(0, Math.round(p*(simN-1))))];
+  let win=0; for(const v of outs) if(v>0) win++;
+  return {p10:q(0.10), p50:q(0.50), p90:q(0.90), pWin:win/simN};
+}
+
+function calc(){
+  document.getElementById('liConv').textContent =
+    `Li₂CO₃ ${fmt(prices.Li2CO3_t/10000,1)} 万元/吨 ⇒ 金属 Li ${fmt(pLi(),0)} 元/kg`;
+  document.getElementById('costTotal').textContent = fmt(totalCost(),1)+' 元/kg 电芯';
+  document.getElementById('procTotal').textContent = fmt(procCO2(),2)+' kgCO₂e/kg 电芯';
+  document.getElementById('sigmaLbl').textContent = Math.round(sigma*100);
+  document.getElementById('simNLbl').textContent  = simN;
+
+  const rows = CHEM.map(c=>{
+    const gross = grossPerKgCathode(c), real = realPerKgCathode(c), cell = realPerKgCell(c);
+    const r = {c, gross, real, cell, metalNet: cell-totalCost(), share: coNiShare(c), be: breakevenLi(c)};
+    r.cb  = carbonOf(c);
+    r.net = netOf(c, r.metalNet);
+    r.sim = simulateChem(c);
+    return r;
+  }).sort((a,b)=>b.net-a.net);
+
+  // 柱状图
+  const maxV = Math.max(...rows.map(r=>Math.abs(r.net)),1);
+  document.getElementById('barChart').innerHTML = rows.map(r=>`
+    <div class="bar-item">
+      <span>${r.c.id}</span>
+      <div class="bar-track"><div class="bar-fill ${r.net<0?'lfp':''}" style="width:${Math.abs(r.net)/maxV*100}%"></div></div>
+      <span class="bar-val ${r.net<0?'neg':'pos'}">${fmt(r.net,1)}</span>
+    </div>`).join('');
+
+  // 主表
+  document.querySelector('#mainTable tbody').innerHTML = rows.map(r=>{
+    const compStr = Object.entries(r.c.comp).map(([el,w])=>el+' '+(w*100).toFixed(1)+'%').join(' / ');
+    return `<tr>
+      <td><b>${r.c.name}</b><br><small>${r.c.note}</small></td>
+      <td style="white-space:normal;min-width:150px">${compStr}</td>
+      <td>${fmt(r.gross,0)}</td>
+      <td>${fmt(r.real,0)}</td>
+      <td>${cellCfg[r.c.id].cath}</td>
+      <td>${fmt(r.cell - realPerKgCathode(r.c)*(cellCfg[r.c.id].cath/100),1)}</td>
+      <td><b>${fmt(r.cell,1)}</b></td>
+      <td class="${r.net>=0?'pos':'neg'}">${fmt(r.net,1)}${includeCarbon?'<small> (含碳)</small>':''}</td>
+      <td>${r.share.toFixed(0)}%</td>
+      <td>${r.be==null?'—':fmt(r.be/10000,1)}</td>
+      <td><span class="badge ${r.net>=0?'b-win':'b-lose'}">${r.net>=0?'盈利':'亏损'}</span>
+        <br><small>P(盈利) ${(r.sim.pWin*100).toFixed(0)}%</small></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('mainTableNote').innerHTML = includeCarbon
+    ? '“可实现”= 含金属价值 × 各元素回收率；当前净利润 = 可实现总值 − 加工成本合计 <b>+ 碳收益</b>（净减排 × 碳价）。'
+    : '“可实现”= 含金属价值 × 各元素回收率；净利润 = 可实现总值 − 加工成本合计。';
+
+  // 碳 KPI
+  const bestCO2 = rows.slice().sort((a,b)=>b.cb.netRed-a.cb.netRed)[0];
+  document.getElementById('kpiProc').textContent  = fmt(procCO2(),2)+' kgCO₂e/kg';
+  document.getElementById('kpiPrice').textContent = fmt(cprice,0)+' 元/tCO₂e';
+  document.getElementById('kpiBest').textContent  = bestCO2 ? bestCO2.c.id+' '+fmt(bestCO2.cb.netRed,2) : '—';
+  document.getElementById('kpiTon').textContent   = bestCO2 ? fmt(bestCO2.cb.netRed*1000/1000,2)+' tCO₂e' : '—'; // kg/kg → t/t
+
+  // 碳减排柱状图
+  const maxC = Math.max(...rows.map(r=>Math.abs(r.cb.netRed)),0.01);
+  document.getElementById('co2Chart').innerHTML = rows.slice().sort((a,b)=>b.cb.netRed-a.cb.netRed).map(r=>`
+    <div class="bar-item">
+      <span>${r.c.id}</span>
+      <div class="bar-track"><div class="bar-fill ${r.cb.netRed<0?'lfp':'carb'}" style="width:${Math.abs(r.cb.netRed)/maxC*100}%"></div></div>
+      <span class="bar-val ${r.cb.netRed<0?'neg':'pos'}">${fmt(r.cb.netRed,2)}</span>
+    </div>`).join('');
+
+  // 碳足迹表
+  document.querySelector('#co2Table tbody').innerHTML = rows.slice().sort((a,b)=>b.cb.netRed-a.cb.netRed).map(r=>`
+    <tr>
+      <td><b>${r.c.name}</b></td>
+      <td>${fmt(r.cb.proc,2)}</td>
+      <td>${fmt(r.cb.avoided,2)}</td>
+      <td class="${r.cb.netRed>=0?'pos':'neg'}"><b>${fmt(r.cb.netRed,2)}</b></td>
+      <td>${fmt(r.cb.netRed,2)}</td>
+      <td class="${r.cb.value>=0?'pos':''}" style="color:${r.cb.value>0?'var(--carbon)':'inherit'};font-weight:700">${fmt(r.cb.value,2)}</td>
+      <td class="${r.metalNet+r.cb.value>=0?'pos':'neg'}">${fmt(r.metalNet+r.cb.value,1)}</td>
+    </tr>`).join('');
+
+  // 黑粉表
+  document.querySelector('#bmTable tbody').innerHTML = rows.map(r=>{
+    const perT = realPerKgCathode(r.c)*bmCfg.grade + prices.Cu*rec.Cu*bmCfg.cuAl*0.5 + prices.Al*rec.Al*bmCfg.cuAl*0.5;
+    const buy  = grossPerKgCathode(r.c)*bmCfg.grade*bmCfg.factor;
+    const m    = perT-buy;
+    return `<tr><td><b>${r.c.id}</b></td><td>${bmCfg.grade}</td><td>${bmCfg.cuAl}</td>
+      <td>${fmt(perT,0)}</td><td>${fmt(buy,0)}</td>
+      <td class="${m>=0?'pos':'neg'}">${fmt(m,0)}</td>
+      <td>${perT>0?fmt(m/perT*100,0)+'%':'—'}</td></tr>`;
+  }).join('');
+
+  // 敏感性下拉
+  const sel=document.getElementById('sensSel');
+  const cur=sel.value;
+  sel.innerHTML = CHEM.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+  if(CHEM.some(c=>c.id===cur)) sel.value=cur;
+  renderSens();
+
+  renderInterval(rows);
+  renderConclusion(rows);
+}
+
+function renderSens(){
+  const c = CHEM.find(x=>x.id===document.getElementById('sensSel').value) || CHEM[0];
+  const g = cellCfg[c.id];
+  const items=[];
+  for(const[el,w] of Object.entries(c.comp)){
+    const sens = w*(rec[el]||0)*(g.cath/100);            // 元/(kg电芯) per 元/kg金属
+    items.push({el, swing: sens*priceOf(el)*0.3, per: sens});
+  }
+  items.push({el:'Cu箔', swing:(g.cu/100)*prices.Cu*rec.Cu*0.3, per:(g.cu/100)*prices.Cu*rec.Cu});
+  const maxS=Math.max(...items.map(i=>Math.abs(i.swing)),1);
+  document.getElementById('tornado').innerHTML = items.sort((a,b)=>Math.abs(b.swing)-Math.abs(a.swing)).map(i=>`
+    <div class="tor-row"><span>${i.el}</span>
+      <div class="tor-track"><div class="tor-line" style="left:${50-Math.abs(i.swing)/maxS*50}%;width:${Math.abs(i.swing)/maxS*100/2*2}%"></div></div>
+      <span style="font-family:monospace">±${fmt(i.swing,2)}</span></div>`).join('')
+    + `<p style="font-size:.75rem;color:var(--muted);margin-top:6px">价格每变动 30%，净利润变动如上（元/kg 电芯）。最后一列含义：该金属价格每上涨 1 元/kg，净利润增加 ${'<b>'}${fmt(items[0].per,3)}</b> 元/kg 电芯（对 ${items[0].el}）。</p>`;
+}
+
+function renderInterval(rows){
+  const lo = Math.min(0, ...rows.map(r=>r.sim.p10));
+  const hi = Math.max(1, ...rows.map(r=>r.sim.p90));
+  const span = (hi-lo)||1;
+  const pos = v=>Math.max(0, Math.min(100, (v-lo)/span*100));
+
+  // 区间条形图
+  document.getElementById('rangeChart').innerHTML = rows.map(r=>{
+    const cls = r.sim.p10>=0 ? 'pos' : (r.sim.p90<=0 ? '' : 'cross');
+    return `<div class="rng-row">
+      <span>${r.c.id}</span>
+      <div class="rng-track">
+        <div class="rng-band ${cls}" style="left:${pos(r.sim.p10)}%;width:${Math.max(pos(r.sim.p90)-pos(r.sim.p10),0.6)}%"></div>
+        <div class="rng-med" style="left:${pos(r.sim.p50)}%"></div>
+        <div class="rng-zero" style="left:${pos(0)}%"></div>
+      </div>
+      <span class="rng-val ${r.sim.p50>=0?'pos':'neg'}">${fmt(r.sim.p50,1)}</span>
+    </div>`;
+  }).join('');
+
+  // 区间表
+  document.querySelector('#intervalTable tbody').innerHTML = rows.map(r=>{
+    const p = r.sim.pWin;
+    const col = p>=0.8 ? 'var(--success)' : (p>=0.5 ? 'var(--warn)' : 'var(--danger)');
+    const grade = p>=0.9 ? '稳健盈利' : (p>=0.7 ? '大概率盈利' : (p>=0.5 ? '临界偏多' : (p>=0.3 ? '临界偏空' : '大概率亏损')));
+    // 安全边际 = 收入可下降幅度；亏损体系给出转正所需改善幅度
+    const margin = r.cell>0 ? r.net/r.cell : 0;
+    const marginCell = r.net>=0
+      ? `<span style="color:var(--success)">安全边际 ${(margin*100).toFixed(0)}%</span><br><small>收入再降 ${(margin*100).toFixed(0)}% 即转亏</small>`
+      : `<span style="color:var(--danger)">需降本 ${(Math.abs(r.net)/Math.max(totalCost(),1)*100).toFixed(0)}%</span><br><small>或价值提升 ${(Math.abs(r.net)/Math.max(r.cell,0.1)*100).toFixed(0)}%</small>`;
+    return `<tr>
+      <td><b>${r.c.id}</b></td>
+      <td class="${r.sim.p50>=0?'pos':'neg'}">${fmt(r.sim.p50,1)}</td>
+      <td>${fmt(r.sim.p10,1)} ~ ${fmt(r.sim.p90,1)}</td>
+      <td><span class="pbar"><span style="width:${(p*100).toFixed(0)}%;background:${col}"></span></span><b style="color:${col}">${(p*100).toFixed(0)}%</b></td>
+      <td style="white-space:normal">${marginCell}</td>
+      <td style="color:${col};font-weight:700">${grade}</td>
+    </tr>`;
+  }).join('');
+
+  // KPI
+  const winBest = rows.slice().sort((a,b)=>b.sim.pWin-a.sim.pWin)[0];
+  const robust  = rows.slice().sort((a,b)=>b.sim.p10-a.sim.p10)[0];
+  const widths  = rows.map(r=>r.sim.p90-r.sim.p10).sort((a,b)=>a-b);
+  const medW    = widths[Math.floor(widths.length/2)] || 0;
+  document.getElementById('kpiWin').textContent    = `${winBest.c.id} ${(winBest.sim.pWin*100).toFixed(0)}%`;
+  document.getElementById('kpiRobust').textContent = `${robust.c.id} ${fmt(robust.sim.p10,1)} 元/kg`;
+  document.getElementById('kpiWidth').textContent  = `${fmt(medW,1)} 元/kg`;
+}
+
+function renderConclusion(rows){
+  const winners = rows.filter(r=>r.net>0);
+  const best = rows[0], worst = rows[rows.length-1];
+  const lfp = rows.find(r=>r.c.id==='LFP');
+  const ratio = lfp && lfp.cell>0 ? best.cell/lfp.cell : 0;
+  const bestCO2 = rows.slice().sort((a,b)=>b.cb.netRed-a.cb.netRed)[0];
+  const lfpCO2  = lfp ? lfp.cb : null;
+  document.getElementById('conclusion').innerHTML = `
+   <ul style="padding-left:18px;font-size:.84rem;line-height:1.9">
+     <li>当前价格参数下，<b>盈利体系 ${winners.length} 个</b>：${winners.map(r=>r.c.id).join('、')}；<b>亏损体系 ${rows.length-winners.length} 个</b>${includeCarbon?'（净利润已含碳收益）':''}。</li>
+     <li>单位电芯净利润最高的是 <b>${best.c.name}</b>（${fmt(best.net,1)} 元/kg），是 LFP（${fmt(lfp?lfp.net:0,1)} 元/kg）的约 <b>${ratio.toFixed(1)} 倍</b>。</li>
+     <li>Co+Ni 价值占比：${rows.filter(r=>r.c.comp.Co||r.c.comp.Ni).map(r=>r.c.id+' '+r.share.toFixed(0)+'%').join('、')} —— 这正是“Co/Ni 优先”策略的量化依据。</li>
+     <li>碳足迹：回收过程排放 ${fmt(procCO2(),2)} kgCO₂e/kg 电芯；<b>净减排最高的是 ${bestCO2.c.name}</b>（${fmt(bestCO2.cb.netRed,2)} kgCO₂e/kg，即每处理 1 吨电芯净减排约 <b>${fmt(bestCO2.cb.netRed,2)} tCO₂e</b>），主因是替代了高碳强度的一级镍/精炼钴；LFP 净减排约 ${lfpCO2?fmt(lfpCO2.netRed,2):'—'} kgCO₂e/kg。</li>
+     <li>按碳价 ${fmt(cprice,0)} 元/tCO₂e，${bestCO2.c.id} 的碳收益约 <b>${fmt(bestCO2.cb.value,2)} 元/kg 电芯</b>${bestCO2.cb.value>0?`，占其金属净利润的 ${(bestCO2.cb.value/Math.max(bestCO2.metalNet,0.001)*100).toFixed(0)}%`:''}；碳价升至 200 元/t 时，该值变为 ${fmt(Math.max(bestCO2.cb.netRed,0)*200/1000,2)} 元/kg。</li>
+     <li>LFP 盈亏平衡所需碳酸锂价：${lfp&&lfp.be!=null?fmt(lfp.be/10000,1)+' 万元/吨（当前 '+fmt(prices.Li2CO3_t/10000,1)+'）':'当前价格下无法仅靠提锂盈亏平衡'}。</li>
+     <li>若把加工成本合计从 ${fmt(totalCost(),1)} 降至 ${fmt(totalCost()*0.6,1)} 元/kg（工艺强化目标），LFP 净利润变为 ${fmt((lfp?lfp.cell:0)-totalCost()*0.6,1)} 元/kg。</li>
+     <li><b>不确定性检验（±${Math.round(sigma*100)}% 全参数同时波动）：</b>盈利概率最高的是 <b>${rows.slice().sort((a,b)=>b.sim.pWin-a.sim.pWin)[0].c.id}</b>（${(rows.slice().sort((a,b)=>b.sim.pWin-a.sim.pWin)[0].sim.pWin*100).toFixed(0)}%），最稳健（P10 最高）的是 <b>${rows.slice().sort((a,b)=>b.sim.p10-a.sim.p10)[0].c.id}</b>（悲观情形仍为 ${fmt(rows.slice().sort((a,b)=>b.sim.p10-a.sim.p10)[0].sim.p10,1)} 元/kg）。结论：排名靠前的体系在参数波动下仍保持正收益，属“结论稳健”；排名靠后的体系 P(盈利) &lt; 50%，其盈利依赖单一价格假设，不应单独作为投资依据。</li>
+   </ul>
+   <div class="warnbox" style="margin-top:8px"><b>口径说明：</b>“金属价值”按正极化学式精确计算各元素质量分数 × 单价；“可实现价值”再乘回收率；净利润 = 可实现价值 − 加工成本（可选加碳收益）。模型未计入电解液/隔膜/石墨收益、梯次利用残值与 LFP 直接再生（补锂修复）路线——对 LFP 而言，后两条通常是比拆解冶金更优的经济性出口。<b>碳口径</b>：过程排放为典型湿法路线经验值（含电耗、药剂上游），避免排放按“再生金属替代等量原生金属”计算；因子为文献典型值，非项目级 LCA 结果，用于方向性比较。</div>`;
+}
+
+buildSliders();
+calc();
+</script>
+</div></body></html>
